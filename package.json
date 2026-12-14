@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "name": "soroban-sentinel",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Security scanner + on-chain audit attestation for Soroban contracts",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/cli.mjs scan examples/vulnerable-vault/src/lib.rs && node src/cli.mjs scan examples/safe-vault/src/lib.rs"
+  }
+}

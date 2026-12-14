@@ -1,0 +1,80 @@
+# Soroban Sentinel
+
+**A security scanner + on-chain audit attestation tool for Soroban smart contracts.**
+Built for Stellar Hacks: Full Orbit (Dec 2026).
+
+Stellar shipped ZK, agent payments, RWAs and three cross-chain rails in 2026 —
+but Soroban developers still have no fast, Soroban-specific security check
+before deploying. Generic Rust linters don't know that a state-mutating entry
+point without `require_auth` is a critical, that archived storage silently
+bricks a contract, or that an unguarded `initialize` hands over admin.
+Soroban Sentinel does.
+
+## What it does
+
+1. **Scans** a Soroban Rust contract with 10 deterministic detectors tuned to
+   Soroban bug classes:
+   - SS001 state-mutating entry point without `require_auth` (critical)
+   - SS002 token transfer/mint/burn without authorization (high)
+   - SS003 `initialize` without one-time guard → re-initialization (high)
+   - SS007 unguarded `upgrade`/`set_admin` (high)
+   - SS004 panic paths (`unwrap`/`panic!`) in entry points (medium)
+   - SS005 storage writes without `extend_ttl` (medium)
+   - SS006 unchecked arithmetic on amounts/balances (medium)
+   - SS008 cross-contract balance/price values trusted blindly (medium)
+   - SS009 ledger timestamp gating value decisions (low)
+   - SS010 no events for state changes (low)
+2. **Scores** the contract 0–100 with a grade, and emits text / JSON /
+   Markdown reports with file:line, detail, and a concrete fix per finding.
+3. **Attests** the report on Stellar: the SHA-256 report hash + score are
+   anchored on-chain (testnet `manageData`), so anyone can verify which
+   report was produced and when — an audit trail judges and users can check
+   without trusting the auditor.
+
+## How to run
+
+```bash
+npm install
+npm test          # 4 tests
+npm run demo      # scans the vulnerable vs safe example vaults
+node src/cli.mjs scan path/to/contract.rs          # text report
+node src/cli.mjs scan path/to/contract.rs --md     # markdown report
+node src/cli.mjs scan path/to/contract.rs --json   # JSON report
+node src/cli.mjs scan path/to/contract.rs --attest # + anchor hash on testnet
+```
+
+No environment variables, no secrets. `--attest` uses a throwaway
+friendbot-funded testnet account.
+
+## Demo result
+
+| Contract | Score | Findings |
+|---|---|---|
+| `examples/vulnerable-vault` | **0/100 (F)** | 11 (3 critical, 4 high, …) |
+| `examples/safe-vault` | **88/100 (B)** | 1 medium |
+
+**Live testnet attestation** of the safe-vault report
+(hash `b7895296…074b`, score 88/100 grade B):
+
+- Tx: `ce45884401e337823ecb6d889663d7e16097f705d2bf3e53a7467b978bc357cb`
+- Explorer: https://stellar.expert/explorer/testnet/tx/ce45884401e337823ecb6d889663d7e16097f705d2bf3e53a7467b978bc357cb
+- Attester account: `GDXBGATJSAZCZQWB6FJPDOPT7S2JYPKS5DB6FWNA4Y5Z2WHWMDB4ID7H`
+- Verified successful on Horizon testnet, ledger 6248034, 2026-12-14T15:57:03Z.
+
+## Who it's for
+
+Soroban developers pre-deploy, hackathon teams shipping fast, auditors who
+want a reproducible first pass, and protocols that want a public,
+timestamped security posture instead of a PDF nobody can verify.
+
+## Honest status / roadmap
+
+Working now: scanner, scoring, three report formats, testnet attestation,
+tests. Not yet: full Rust AST parsing (entry-point extraction is
+brace-counting), a Soroban attestation-registry contract (manageData is the
+MVP anchor), mainnet attestation, web UI. A scanner is a first pass, not a
+replacement for a human audit — Sentinel says so in every report.
+
+## License
+
+MIT
