@@ -32,15 +32,18 @@ Soroban Sentinel does.
 2. **Scores** the contract 0–100 with a grade, and emits text / JSON /
    Markdown reports with file:line, detail, and a concrete fix per finding.
 3. **Attests** the report on Stellar: the SHA-256 report hash + score are
-   anchored on-chain (testnet `manageData`), so anyone can verify which
-   report was produced and when — an audit trail judges and users can check
-   without trusting the auditor.
+   anchored in the **Sentinel registry contract** on testnet
+   (`CDR4DIHJUJ4OATLNWYIXF5P24SNENYY6ZO4BNO6NMQ7IFADQ6NX5XZ4F`,
+   see [docs/REGISTRY.md](docs/REGISTRY.md)), so anyone can call
+   `verify(hash, score)` and check which report was produced and when —
+   an audit trail judges and users can check without trusting the auditor.
+   Real public-contract scans are in [docs/REAL-SCANS.md](docs/REAL-SCANS.md).
 
 ## How to run
 
 ```bash
 npm install
-npm test          # 10 tests
+npm test          # 11 tests (+ 2 Rust registry tests: cargo test in contracts/registry)
 npm run ui        # web UI at http://localhost:4173/web/
 npm run demo      # scans the vulnerable vs safe example vaults
 node src/cli.mjs scan path/to/contract.rs          # text report

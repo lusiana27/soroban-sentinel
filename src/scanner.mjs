@@ -75,7 +75,16 @@ export const DETECTORS = [
       lines.forEach((line, i) => {
         if (/\.(transfer|mint|burn|transfer_from)\s*\(/.test(line)) {
           const fn = ctx.functionAt(i);
-          if (fn && !/require_auth/.test(fn.body)) {
+          // Private helper called only from authorized entry points is
+          // covered by the caller's require_auth (e.g. atomic_swap's
+          // move_token) — flagging it would be a false positive.
+          const coveredByCaller =
+            fn && !fn.isPublic &&
+            ctx.functions.some(
+              (caller) => caller !== fn && /require_auth/.test(caller.body) &&
+                new RegExp(`\\b${fn.name}\\s*\\(`).test(caller.body),
+            );
+          if (fn && !/require_auth/.test(fn.body) && !coveredByCaller) {
             hits.push({ line: i + 1, snippet: line.trim(), detail: `token movement inside ${fn.name} with no require_auth in that function` });
           }
         }

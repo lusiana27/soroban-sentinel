@@ -120,3 +120,18 @@ test("pure-JS sha256 matches FIPS vectors and the attested safe-vault hash", () 
   const r = scanSource(safe, "examples/safe-vault/src/lib.rs");
   assert.equal(reportHash(r), "b78952960af78c0b43a5c2ac824a70b3b6dbd52d9f20d9ff389edc0f9dcc074b");
 });
+
+test("SS002: private helper covered by authorized caller is not flagged", () => {
+  const src = `
+    pub fn swap(env: Env, a: Address) {
+        a.require_auth();
+        move_token(&env, &a);
+    }
+    fn move_token(env: &Env, from: &Address) {
+        token.transfer(from, from, &1);
+    }`;
+  const ids = scanSource(src, "swap.rs").findings.map((f) => f.id);
+  assert.ok(!ids.includes("SS002"));
+  const bare = `pub fn go(env: Env) { token.transfer(&env, &env, &1); }`;
+  assert.ok(scanSource(bare, "bare.rs").findings.some((f) => f.id === "SS002"));
+});
