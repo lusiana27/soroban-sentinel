@@ -1,5 +1,5 @@
 #![no_std]
-// Hardened counterpart: auth everywhere, init guard, checked math, TTL, events.
+// Hardened counterpart: auth, init guard, positivity + checked math, TTL, events.
 use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Env};
 
 #[contract]
@@ -18,6 +18,7 @@ impl Vault {
 
     pub fn deposit(env: Env, from: Address, amount: i128) {
         from.require_auth();
+        assert!(amount > 0, "amount must be positive");
         let token: Address = env.storage().instance().get(&"token").expect("token set");
         token::Client::new(&env, &token).transfer(&from, &env.current_contract_address(), &amount);
         let bal: i128 = env.storage().persistent().get(&from).unwrap_or(0);
@@ -29,6 +30,7 @@ impl Vault {
 
     pub fn withdraw(env: Env, from: Address, amount: i128) {
         from.require_auth();
+        assert!(amount > 0, "amount must be positive");
         let bal: i128 = env.storage().persistent().get(&from).unwrap_or(0);
         let new_bal = bal.checked_sub(amount).expect("insufficient");
         env.storage().persistent().set(&from, &new_bal);

@@ -9,6 +9,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node --test",
-    "demo": "node src/cli.mjs scan examples/vulnerable-vault/src/lib.rs && node src/cli.mjs scan examples/safe-vault/src/lib.rs"
+    "demo": "node src/cli.mjs scan examples/vulnerable-vault/src/lib.rs && node src/cli.mjs scan examples/safe-vault/src/lib.rs",
+    "ui": "node src/serve.mjs"
   }
 }

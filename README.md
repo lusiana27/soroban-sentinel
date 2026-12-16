@@ -12,16 +12,21 @@ Soroban Sentinel does.
 
 ## What it does
 
-1. **Scans** a Soroban Rust contract with 10 deterministic detectors tuned to
+1. **Scans** a Soroban Rust contract with 14 deterministic detectors tuned to
    Soroban bug classes:
    - SS001 state-mutating entry point without `require_auth` (critical)
+   - SS014 `require_auth` on a caller-supplied address in admin/upgrade path
+     instead of the stored admin → self-authorizing takeover (critical)
    - SS002 token transfer/mint/burn without authorization (high)
    - SS003 `initialize` without one-time guard → re-initialization (high)
    - SS007 unguarded `upgrade`/`set_admin` (high)
+   - SS012 `try_invoke_contract` result discarded → callee failure ignored (high)
    - SS004 panic paths (`unwrap`/`panic!`) in entry points (medium)
    - SS005 storage writes without `extend_ttl` (medium)
    - SS006 unchecked arithmetic on amounts/balances (medium)
    - SS008 cross-contract balance/price values trusted blindly (medium)
+   - SS011 `i128` amount parameter without positivity check (medium)
+   - SS013 unbounded loop over caller-supplied `Vec`/`Map`/count → budget DoS (medium)
    - SS009 ledger timestamp gating value decisions (low)
    - SS010 no events for state changes (low)
 2. **Scores** the contract 0–100 with a grade, and emits text / JSON /
@@ -35,7 +40,8 @@ Soroban Sentinel does.
 
 ```bash
 npm install
-npm test          # 4 tests
+npm test          # 10 tests
+npm run ui        # web UI at http://localhost:4173/web/
 npm run demo      # scans the vulnerable vs safe example vaults
 node src/cli.mjs scan path/to/contract.rs          # text report
 node src/cli.mjs scan path/to/contract.rs --md     # markdown report
@@ -50,7 +56,7 @@ friendbot-funded testnet account.
 
 | Contract | Score | Findings |
 |---|---|---|
-| `examples/vulnerable-vault` | **0/100 (F)** | 11 (3 critical, 4 high, …) |
+| `examples/vulnerable-vault` | **0/100 (F)** | 13 (3 critical, 4 high, 5 medium, 1 low) |
 | `examples/safe-vault` | **88/100 (B)** | 1 medium |
 
 **Live testnet attestation** of the safe-vault report
@@ -70,9 +76,11 @@ timestamped security posture instead of a PDF nobody can verify.
 ## Honest status / roadmap
 
 Working now: scanner, scoring, three report formats, testnet attestation,
-tests. Not yet: full Rust AST parsing (entry-point extraction is
-brace-counting), a Soroban attestation-registry contract (manageData is the
-MVP anchor), mainnet attestation, web UI. A scanner is a first pass, not a
+tests, and a browser UI (`npm run ui`) that runs the exact same scanner
+module client-side — paste a contract, get the score, findings, and report
+hash with nothing leaving the page. Not yet: full Rust AST parsing
+(entry-point extraction is brace-counting), a Soroban attestation-registry
+contract (manageData is the MVP anchor), mainnet attestation. A scanner is a first pass, not a
 replacement for a human audit — Sentinel says so in every report.
 
 ## License

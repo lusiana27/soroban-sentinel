@@ -3,9 +3,41 @@
 // classes that generic Rust linters miss: missing require_auth on state
 // mutators, unchecked token transfers, TTL/storage footguns, admin
 // centralization, panics reachable by untrusted input, and more.
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./sha256.mjs";
 
 const SEVERITY_WEIGHT = { critical: 40, high: 25, medium: 12, low: 5, info: 1 };
+
+// Parse `name: Type` parameters from a function's signature head (the body
+// up to the first `{`). Commas inside generics (Map<Address, i128>) do not
+// split parameters. `env`/`self` are dropped.
+function parseParams(fn) {
+  const brace = fn.body.indexOf("{");
+  const head = brace === -1 ? fn.body : fn.body.slice(0, brace);
+  const open = head.indexOf("(");
+  if (open === -1) return [];
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < head.length; i++) {
+    if (head[i] === "(") depth++;
+    if (head[i] === ")" && --depth === 0) { close = i; break; }
+  }
+  if (close === -1) return [];
+  const parts = [];
+  let cur = "";
+  depth = 0;
+  for (const ch of head.slice(open + 1, close)) {
+    if (ch === "<" || ch === "(" || ch === "[") depth++;
+    if (ch === ">" || ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts
+    .map((p) => {
+      const m = p.trim().match(/^(?:mut\s+)?([a-zA-Z_]\w*)\s*:\s*(.+)$/s);
+      return m ? { name: m[1], type: m[2].trim() } : null;
+    })
+    .filter((p) => p && p.name !== "env" && p.name !== "self");
+}
 
 // Each detector: id, severity, title, advice, test(lines, ctx) -> hits[]
 // A hit is { line, snippet, detail }.
@@ -177,6 +209,119 @@ export const DETECTORS = [
       return [];
     },
   },
+  {
+    id: "SS011",
+    severity: "medium",
+    title: "i128 amount parameter used without positivity check",
+    advice:
+      "Reject `amount <= 0` at entry (assert!/typed error). A negative i128 inverts deposit/withdraw accounting; do not rely on the token contract to reject it for you.",
+    test(lines, ctx) {
+      const hits = [];
+      for (const fn of ctx.functions) {
+        if (!fn.isPublic) continue;
+        if (!/transfer\s*\(|mint\s*\(|burn\s*\(|\.set\s*\(/.test(fn.body)) continue;
+        for (const p of parseParams(fn)) {
+          if (!/\bi128\b/.test(p.type)) continue;
+          if (!/(amount|amt|value|quantity|qty|shares)/i.test(p.name)) continue;
+          const guard = new RegExp(
+            `\\b${p.name}\\s*(<=|<)\\s*[01]\\b|\\b${p.name}\\s*>\\s*0\\b|\\b0\\s*<\\s*${p.name}\\b`
+          );
+          if (!guard.test(fn.body)) {
+            hits.push({
+              line: fn.line,
+              snippet: fn.signature,
+              detail: `pub fn ${fn.name} moves funds/state with i128 ${p.name} but never checks ${p.name} > 0`,
+            });
+          }
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "SS012",
+    severity: "high",
+    title: "try_invoke_contract result discarded (cross-contract failure ignored)",
+    advice:
+      "Handle the Result from try_invoke_contract (match/?/is_err check). Discarding it lets accounting continue after the callee failed — unlike invoke_contract, try_ does not trap for you.",
+    test(lines) {
+      const hits = [];
+      lines.forEach((line, i) => {
+        if (!/try_invoke_contract/.test(line) || line.trim().startsWith("//")) return;
+        const t = line.trim();
+        const discarded =
+          /^let\s+_\s*=/.test(t) ||
+          (i > 0 && /let\s+_\s*=\s*$/.test(lines[i - 1].trim())) ||
+          (/^(env|self)\b/.test(t) && !t.includes("?")) ||
+          /\.ok\s*\(\s*\)\s*;\s*$/.test(t);
+        if (discarded) {
+          hits.push({ line: i + 1, snippet: t, detail: "try_invoke_contract Result is discarded; callee failure will be silently ignored" });
+        }
+      });
+      return hits;
+    },
+  },
+  {
+    id: "SS013",
+    severity: "medium",
+    title: "Unbounded loop over caller-supplied Vec/Map or count (budget DoS)",
+    advice:
+      "Cap caller-controlled iteration (`assert!(items.len() <= MAX)`) — Soroban CPU/memory budgets make unbounded loops a denial-of-service / griefing vector as the collection grows.",
+    test(lines, ctx) {
+      const hits = [];
+      for (const fn of ctx.functions) {
+        if (!fn.isPublic) continue;
+        for (const p of parseParams(fn)) {
+          const isCollection = /\b(Vec|Map)\s*</.test(p.type);
+          const isCount = /\b(u32|u64|usize)\b/.test(p.type);
+          if (!isCollection && !isCount) continue;
+          const loops = isCollection
+            ? new RegExp(`for\\s+[^\\n{]*\\bin\\s+&?${p.name}\\b|\\b${p.name}\\.(iter|keys|values)\\s*\\(\\s*\\)\\s*\\.for_each`)
+            : new RegExp(`for\\s+\\w+\\s+in\\s+0\\.\\.=??${p.name}\\b`);
+          if (!loops.test(fn.body)) continue;
+          const bounded = isCollection
+            ? new RegExp(`\\b${p.name}\\.len\\s*\\(\\s*\\)\\s*(<=?|>=?|==)`)
+            : new RegExp(`(assert!|if)[^\\n]*\\b${p.name}\\s*(<=?|>=?)`);
+          if (!bounded.test(fn.body)) {
+            hits.push({
+              line: fn.line,
+              snippet: fn.signature,
+              detail: `pub fn ${fn.name} loops over caller-supplied ${p.name} (${p.type}) with no length/count bound`,
+            });
+          }
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "SS014",
+    severity: "critical",
+    title: "require_auth on a caller-supplied address in admin/upgrade path (wrong-address auth)",
+    advice:
+      "Authorize the admin read from storage, not an address parameter: an attacker passes their own address, authorizes themselves, and takes over. Load the stored admin/owner and call require_auth on that.",
+    test(lines, ctx) {
+      const hits = [];
+      for (const fn of ctx.functions) {
+        if (!fn.isPublic) continue;
+        if (!/^(upgrade|set_admin|change_admin|transfer_ownership|set_owner|pause|unpause)$/.test(fn.name)) continue;
+        const receivers = [...fn.body.matchAll(/\b([a-zA-Z_]\w*)\.require_auth(?:_for_args)?\s*\(/g)].map((m) => m[1]);
+        if (!receivers.length) continue; // no auth at all is SS007's job
+        const paramNames = new Set(parseParams(fn).map((p) => p.name));
+        const readsStoredAdmin =
+          /\.get\s*\([^)]*(admin|owner)/i.test(fn.body) ||
+          /\b(admin|owner)\w*\s*(?::[^=]+)?=[^;]*\.get\s*\(/i.test(fn.body);
+        if (!readsStoredAdmin && receivers.every((r) => paramNames.has(r))) {
+          hits.push({
+            line: fn.line,
+            snippet: fn.signature,
+            detail: `${fn.name} only calls require_auth on parameter(s) ${[...new Set(receivers)].join(", ")} and never reads the stored admin/owner — anyone can authorize themselves`,
+          });
+        }
+      }
+      return hits;
+    },
+  },
 ];
 
 // Minimal Rust function extractor: finds `pub fn name(...) { ... }` spans
@@ -246,7 +391,7 @@ export function reportHash(report) {
     score: report.score,
     findings: report.findings.map((f) => [f.id, f.line, f.severity]),
   });
-  return createHash("sha256").update(canonical).digest("hex");
+  return sha256Hex(canonical);
 }
 
 export function toMarkdown(report) {

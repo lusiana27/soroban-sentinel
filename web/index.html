@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soroban Sentinel — Soroban contract security scanner</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #121722; --panel2: #171e2d; --line: #232c40;
+    --text: #e6ebf5; --muted: #93a1b8; --accent: #5eead4;
+    --critical: #f87171; --high: #fb923c; --medium: #facc15; --low: #60a5fa; --info: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { padding: 28px 24px 8px; max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -.02em; }
+  h1 .shield { color: var(--accent); }
+  .tagline { color: var(--muted); margin: 6px 0 0; max-width: 760px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 24px 40px;
+         display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  button, .filebtn { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button:hover, .filebtn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #04241d; font-weight: 650; border-color: var(--accent); }
+  textarea { width: 100%; height: 420px; resize: vertical; background: #0d1119; color: #c9d6ee;
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .scorewrap { display: flex; align-items: center; gap: 18px; }
+  .ring { width: 104px; height: 104px; flex: none; }
+  .ring circle { fill: none; stroke-width: 10; }
+  .ring .track { stroke: var(--line); }
+  .ring .value { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+  .scorenum { font-size: 34px; font-weight: 750; line-height: 1; }
+  .scoremeta { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+  .hash { font: 11.5px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); word-break: break-all; }
+  .finding { border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px;
+             padding: 12px 14px; margin-top: 10px; background: var(--panel2); }
+  .finding.critical { border-left-color: var(--critical); }
+  .finding.high { border-left-color: var(--high); }
+  .finding.medium { border-left-color: var(--medium); }
+  .finding.low { border-left-color: var(--low); }
+  .sev { font-size: 11px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+  .sev.critical { color: var(--critical); } .sev.high { color: var(--high); }
+  .sev.medium { color: var(--medium); } .sev.low { color: var(--low); }
+  .finding h3 { margin: 3px 0 6px; font-size: 15px; }
+  .finding p { margin: 4px 0; color: var(--muted); font-size: 13.5px; }
+  .finding code { font: 12px ui-monospace, Menlo, Consolas, monospace; color: #c9d6ee;
+                  background: #0d1119; padding: 2px 6px; border-radius: 6px; }
+  .empty { color: var(--muted); }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 36px; color: var(--muted); font-size: 13.5px; }
+  footer a { color: var(--accent); }
+  .detectors { columns: 2; font-size: 13px; color: var(--muted); padding-left: 18px; margin: 0; }
+  @media (max-width: 560px) { .detectors { columns: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="shield">⛨</span> Soroban Sentinel</h1>
+  <p class="tagline">A fast, Soroban-specific security check before you deploy: 14 deterministic
+  detectors for the bug classes that actually drain Soroban contracts — missing or wrong-address
+  <code>require_auth</code>, unguarded <code>initialize</code>, token movement without authorization,
+  discarded <code>try_invoke_contract</code> results, storage without TTL extension, and more.
+  Runs entirely in your browser; your code never leaves this page.</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Contract source</h2>
+    <div class="row">
+      <button id="load-vuln">Load vulnerable vault</button>
+      <button id="load-safe">Load safe vault</button>
+      <label class="filebtn">Open .rs file<input id="file" type="file" accept=".rs,.txt" hidden></label>
+      <button id="scan" class="primary">Scan</button>
+    </div>
+    <textarea id="source" spellcheck="false" placeholder="Paste a Soroban contract (Rust) here, or load an example…"></textarea>
+  </section>
+
+  <section class="panel">
+    <h2>Report</h2>
+    <div id="report"><p class="empty">Load an example or paste a contract, then hit Scan.</p></div>
+    <div class="row" id="downloads" hidden>
+      <button id="dl-md">Download Markdown report</button>
+      <button id="dl-json">Download JSON report</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Detectors</h2>
+    <ul class="detectors" id="detectors"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>On-chain attestation</h2>
+    <p class="empty">Every report has a SHA-256 hash over its score and findings. The safe-vault
+    report (88/100, grade B) is anchored on Stellar testnet so anyone can verify which report
+    was produced, and when — an audit trail you check, not a PDF you trust.</p>
+    <p class="hash">report hash b78952960af78c0b43a5c2ac824a70b3b6dbd52d9f20d9ff389edc0f9dcc074b<br>
+    tx <a href="https://stellar.expert/explorer/testnet/tx/ce45884401e337823ecb6d889663d7e16097f705d2bf3e53a7467b978bc357cb">ce458844…357cb</a>
+    · attester GDXBGATJSAZCZQWB6FJPDOPT7S2JYPKS5DB6FWNA4Y5Z2WHWMDB4ID7H</p>
+    <p class="empty">CLI: <code>node src/cli.mjs scan contract.rs --attest</code> anchors a fresh report the same way.</p>
+  </section>
+</main>
+
+<footer>Built for Stellar Hacks: Full Orbit. A scanner is a first pass, not a replacement for a
+human audit — Sentinel says so in every report. MIT licensed.</footer>
+
+<script type="module">
+import { scanSource, reportHash, toMarkdown, DETECTORS } from "../src/scanner.mjs";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let current = null, currentName = "contract.rs";
+
+$("detectors").innerHTML = DETECTORS.map(
+  (d) => `<li><strong>${d.id}</strong> (${d.severity}) — ${esc(d.title)}</li>`).join("");
+
+async function loadExample(path, name) {
+  const res = await fetch(path);
+  if (!res.ok) { $("report").innerHTML = `<p class="empty">Could not load the example — serve the repo with <code>npm run ui</code> instead of opening the file directly.</p>`; return; }
+  $("source").value = await res.text();
+  currentName = name;
+  runScan();
+}
+$("load-vuln").onclick = () => loadExample("../examples/vulnerable-vault/src/lib.rs", "examples/vulnerable-vault/src/lib.rs");
+$("load-safe").onclick = () => loadExample("../examples/safe-vault/src/lib.rs", "examples/safe-vault/src/lib.rs");
+$("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $("source").value = await f.text();
+  currentName = f.name;
+  runScan();
+};
+$("scan").onclick = runScan;
+
+function runScan() {
+  const source = $("source").value;
+  if (!source.trim()) { $("report").innerHTML = `<p class="empty">Nothing to scan yet.</p>`; return; }
+  current = scanSource(source, currentName);
+  const r = current;
+  const counts = {};
+  for (const f of r.findings) counts[f.severity] = (counts[f.severity] || 0) + 1;
+  const summary = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
+  const circ = 2 * Math.PI * 45;
+  const color = r.score >= 75 ? "var(--accent)" : r.score >= 55 ? "var(--medium)" : "var(--critical)";
+  $("report").innerHTML = `
+    <div class="scorewrap">
+      <svg class="ring" viewBox="0 0 104 104" role="img" aria-label="Security score ${r.score} of 100">
+        <circle class="track" cx="52" cy="52" r="45"></circle>
+        <circle class="value" cx="52" cy="52" r="45" style="stroke:${color}"
+          stroke-dasharray="${(r.score / 100) * circ} ${circ}"></circle>
+      </svg>
+      <div>
+        <div class="scorenum">${r.score}/100 <span style="color:${color}">(${r.grade})</span></div>
+        <div class="scoremeta">${r.findings.length} findings (${summary}) ·
+          ${r.entryPoints} entry points · ${r.linesScanned} lines</div>
+        <div class="hash">SHA-256 ${reportHash(r)}</div>
+      </div>
+    </div>
+    ${r.findings.length ? r.findings.map((f) => `
+      <article class="finding ${f.severity}">
+        <span class="sev ${f.severity}">${f.severity}</span> <strong>${f.id}</strong>
+        <h3>${esc(f.title)}</h3>
+        <p>${esc(f.detail)} — line ${f.line}</p>
+        <p><code>${esc(f.snippet)}</code></p>
+        <p>Fix: ${esc(f.advice)}</p>
+      </article>`).join("")
+      : `<p class="empty">No findings. Ship it — after a human review.</p>`}`;
+  $("downloads").hidden = false;
+}
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("dl-md").onclick = () => current && download("sentinel-report.md", toMarkdown(current), "text/markdown");
+$("dl-json").onclick = () => current && download("sentinel-report.json",
+  JSON.stringify({ ...current, reportHash: reportHash(current) }, null, 2), "application/json");
+
+// Show the demo immediately: vulnerable vault first, so the contrast is one click away.
+loadExample("../examples/vulnerable-vault/src/lib.rs", "examples/vulnerable-vault/src/lib.rs");
+</script>
+</body>
+</html>
