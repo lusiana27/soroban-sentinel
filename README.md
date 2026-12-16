@@ -78,13 +78,17 @@ timestamped security posture instead of a PDF nobody can verify.
 
 ## Honest status / roadmap
 
-Working now: scanner, scoring, three report formats, testnet attestation,
-tests, and a browser UI (`npm run ui`) that runs the exact same scanner
-module client-side — paste a contract, get the score, findings, and report
-hash with nothing leaving the page. Not yet: full Rust AST parsing
-(entry-point extraction is brace-counting), a Soroban attestation-registry
-contract (manageData is the MVP anchor), mainnet attestation. A scanner is a first pass, not a
-replacement for a human audit — Sentinel says so in every report.
+Working now: scanner (14 detectors), scoring, three report formats, a
+browser UI (`npm run ui`) that runs the exact same scanner module
+client-side, and a Soroban attestation-registry contract live on testnet
+with 4 seeded, verified attestations ([docs/REGISTRY.md](docs/REGISTRY.md)).
+Real scans of the official `stellar/soroban-examples` token and atomic_swap
+contracts are in [docs/REAL-SCANS.md](docs/REAL-SCANS.md) — that pass found
+and fixed a false positive in SS002. Tests: 11/11 JS + 2/2 Rust.
+Demo video (2 min, subtitled): [docs/soroban-sentinel-demo.mp4](docs/soroban-sentinel-demo.mp4).
+Not yet: full Rust AST parsing (entry-point extraction is brace-counting),
+mainnet attestation. A scanner is a first pass, not a replacement for a
+human audit — Sentinel says so in every report.
 
 ## License
 
