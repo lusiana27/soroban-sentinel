@@ -3,6 +3,17 @@
 **A security scanner + on-chain audit attestation tool for Soroban smart contracts.**
 Built for Stellar Hacks: Full Orbit (Dec 2026).
 
+## ▶ Try it live (30 seconds, no install, no wallet)
+
+**[Open the live scanner](https://raw.githack.com/lusiana27/soroban-sentinel/main/web/index.html)**
+— it loads the vulnerable vault and scans it immediately (0/100, 13 findings).
+Click **Load safe vault** for the contrast (88/100), or paste/open your own
+`.rs` contract. Everything runs in your browser; your code never leaves the page.
+
+- 🎬 [2-minute demo video](docs/soroban-sentinel-demo.mp4)
+- ⛓️ [On-chain attestation tx (testnet)](https://stellar.expert/explorer/testnet/tx/ce45884401e337823ecb6d889663d7e16097f705d2bf3e53a7467b978bc357cb)
+- 📄 [Real public-contract scans](docs/REAL-SCANS.md) · [Registry contract](docs/REGISTRY.md)
+
 Stellar shipped ZK, agent payments, RWAs and three cross-chain rails in 2026 —
 but Soroban developers still have no fast, Soroban-specific security check
 before deploying. Generic Rust linters don't know that a state-mutating entry
