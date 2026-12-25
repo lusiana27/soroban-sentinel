@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // Soroban Sentinel CLI
 //   node src/cli.mjs scan <contract.rs> [--md] [--json] [--attest]
+//                                        [--fail-on critical|high|medium|low]
+// --fail-on makes the scan a CI gate: exit 1 when a finding at or above
+// the given severity exists (default: report only, exit 0).
 import { readFileSync } from "node:fs";
 import { scanSource, toMarkdown, reportHash } from "./scanner.mjs";
 
+const RANK = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
 const [cmd, file, ...flags] = process.argv.slice(2);
-if (cmd !== "scan" || !file) {
-  console.error("Usage: node src/cli.mjs scan <contract.rs> [--md] [--json] [--attest]");
+const failIdx = flags.indexOf("--fail-on");
+const failOn = failIdx === -1 ? null : flags[failIdx + 1];
+if (cmd !== "scan" || !file || (failOn !== null && !(failOn in RANK))) {
+  console.error("Usage: node src/cli.mjs scan <contract.rs> [--md] [--json] [--attest] [--fail-on critical|high|medium|low]");
   process.exit(2);
 }
 const source = readFileSync(file, "utf8");
@@ -31,4 +37,9 @@ if (flags.includes("--attest")) {
   console.log(`Attested on Stellar testnet: ${out.txHash}`);
   console.log(`Explorer: ${out.explorer}`);
   console.log(`Attester account: ${out.account}`);
+}
+
+if (failOn && report.findings.some((f) => RANK[f.severity] >= RANK[failOn])) {
+  console.error(`FAIL: finding(s) at or above '${failOn}' severity`);
+  process.exit(1);
 }

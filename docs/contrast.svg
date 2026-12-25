@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-label="Soroban Sentinel contrast: vulnerable vault 0 of 100 versus safe vault 88 of 100">
+<rect width="960" height="380" rx="16" fill="#0b0e14"/>
+<text x="40" y="52" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="28" font-weight="700" fill="#e6ebf5">⛨ Soroban Sentinel — same vault, before vs after</text>
+<text x="40" y="82" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#93a1b8">16 deterministic Soroban detectors · runs in your browser · report hash anchored on Stellar testnet</text>
+<g font-family="Segoe UI,Helvetica,Arial,sans-serif">
+<rect x="40" y="110" width="400" height="200" rx="12" fill="#121722" stroke="#232c40"/>
+<text x="64" y="146" font-size="15" fill="#93a1b8">❌ VULNERABLE VAULT</text>
+<text x="64" y="206" font-size="56" font-weight="800" fill="#f87171">0/100 (F)</text>
+<rect x="64" y="226" width="352" height="10" rx="5" fill="#232c40"/>
+<text x="64" y="266" font-size="15" fill="#e6ebf5">13 findings (3 critical, 4 high, 5 medium, 1 low)</text>
+<text x="64" y="292" font-size="13" fill="#93a1b8">Worst: SS001 — no require_auth on deposit/withdraw</text>
+<rect x="520" y="110" width="400" height="200" rx="12" fill="#121722" stroke="#232c40"/>
+<text x="544" y="146" font-size="15" fill="#93a1b8">✅ SAFE VAULT (hardened)</text>
+<text x="544" y="206" font-size="56" font-weight="800" fill="#5eead4">88/100 (B)</text>
+<rect x="544" y="226" width="352" height="10" rx="5" fill="#232c40"/><rect x="544" y="226" width="310" height="10" rx="5" fill="#5eead4"/>
+<text x="544" y="266" font-size="15" fill="#e6ebf5">1 finding (1 medium) · +88 points</text>
+<text x="544" y="292" font-size="13" fill="#93a1b8">Auth first, init guard, checked math, TTL, events</text>
+<text x="480" y="222" font-size="26" font-weight="700" fill="#93a1b8" text-anchor="middle">→</text>
+<text x="40" y="348" font-size="13" fill="#93a1b8">Safe-vault report SHA-256 b78952960af78c0b… anchored on testnet · Try it: raw.githack.com/lusiana27/soroban-sentinel/main/web/index.html</text>
+</g></svg>

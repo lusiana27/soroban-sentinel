@@ -56,37 +56,70 @@
   footer a { color: var(--accent); }
   .detectors { columns: 2; font-size: 13px; color: var(--muted); padding-left: 18px; margin: 0; }
   @media (max-width: 560px) { .detectors { columns: 1; } }
+  .tour { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .tour span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 12px; font-size: 13px; color: var(--muted); }
+  .tour strong { color: var(--accent); }
+  .verdict { border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-weight: 650; }
+  .verdict.bad { background: #2a1215; border: 1px solid var(--critical); color: #fecaca; }
+  .verdict.warn { background: #2a2110; border: 1px solid var(--medium); color: #fef08a; }
+  .verdict.good { background: #0c2620; border: 1px solid var(--accent); color: #99f6e4; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 2px; }
+  .chip { padding: 4px 11px; border-radius: 999px; font-size: 12.5px; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .finding button.linejump { padding: 2px 9px; font-size: 12px; margin-left: 8px; }
+  #compare { grid-column: 1 / -1; }
+  .compare-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: stretch; }
+  @media (max-width: 700px) { .compare-grid { grid-template-columns: 1fr; } }
+  .compare-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .compare-card .big { font-size: 40px; font-weight: 800; line-height: 1.05; }
+  .bar { height: 10px; border-radius: 999px; background: var(--line); margin: 10px 0; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 999px; }
+  .vs { align-self: center; color: var(--muted); font-weight: 700; text-align: center; }
+  textarea.dragover { border-color: var(--accent); }
 </style>
 </head>
 <body>
 <header>
   <h1><span class="shield">⛨</span> Soroban Sentinel</h1>
-  <p class="tagline">A fast, Soroban-specific security check before you deploy: 14 deterministic
-  detectors for the bug classes that actually drain Soroban contracts — missing or wrong-address
-  <code>require_auth</code>, unguarded <code>initialize</code>, token movement without authorization,
-  discarded <code>try_invoke_contract</code> results, storage without TTL extension, and more.
-  Runs entirely in your browser; your code never leaves this page.</p>
+  <p class="tagline">A fast, Soroban-specific security check before you deploy: 16 deterministic
+  detectors for the bug classes that actually drain Soroban contracts — missing, wrong-address or
+  too-late <code>require_auth</code>, unguarded <code>initialize</code>, token movement without
+  authorization, discarded <code>try_invoke_contract</code> results, storage without TTL extension,
+  and more. Runs entirely in your browser; your code never leaves this page.</p>
+  <div class="tour" aria-label="30 second tour">
+    <span><strong>1</strong> Hit <strong>Compare vulnerable vs safe</strong> — 0/100 vs 88/100</span>
+    <span><strong>2</strong> Click any finding's line button to jump to the code</span>
+    <span><strong>3</strong> Paste or drop your own <code>.rs</code> — it scans itself</span>
+  </div>
 </header>
 
 <main>
   <section class="panel">
     <h2>Contract source</h2>
     <div class="row">
+      <button id="compare-btn" class="primary">⚖ Compare vulnerable vs safe</button>
       <button id="load-vuln">Load vulnerable vault</button>
       <button id="load-safe">Load safe vault</button>
       <label class="filebtn">Open .rs file<input id="file" type="file" accept=".rs,.txt" hidden></label>
-      <button id="scan" class="primary">Scan</button>
+      <button id="scan">Scan</button>
     </div>
-    <textarea id="source" spellcheck="false" placeholder="Paste a Soroban contract (Rust) here, or load an example…"></textarea>
+    <textarea id="source" spellcheck="false" placeholder="Paste a Soroban contract (Rust) here, drop a .rs file, or load an example — pasting scans automatically…"></textarea>
   </section>
 
   <section class="panel">
     <h2>Report</h2>
     <div id="report"><p class="empty">Load an example or paste a contract, then hit Scan.</p></div>
     <div class="row" id="downloads" hidden>
+      <button id="copy-md">Copy Markdown report</button>
       <button id="dl-md">Download Markdown report</button>
       <button id="dl-json">Download JSON report</button>
     </div>
+  </section>
+
+  <section class="panel" id="compare" hidden>
+    <h2>Same vault, before vs after the fixes</h2>
+    <div id="compare-body"></div>
   </section>
 
   <section class="panel">
@@ -147,7 +180,20 @@ function runScan() {
   const summary = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
   const circ = 2 * Math.PI * 45;
   const color = r.score >= 75 ? "var(--accent)" : r.score >= 55 ? "var(--medium)" : "var(--critical)";
+  const n = (sev) => counts[sev] || 0;
+  const verdict = n("critical")
+    ? `<div class="verdict bad">⛔ Do not deploy — ${n("critical")} critical finding(s) can drain or take over this contract. Fix those first.</div>`
+    : n("high")
+    ? `<div class="verdict bad">⛔ Do not deploy yet — ${n("high")} high-severity finding(s) need fixing first.</div>`
+    : r.findings.length
+    ? `<div class="verdict warn">⚠ Review before deploying — no critical/high findings, ${r.findings.length} lower-severity item(s) below.</div>`
+    : `<div class="verdict good">✓ No findings from 16 detectors. Still get a human review before mainnet.</div>`;
+  const chips = ["all", "critical", "high", "medium", "low"]
+    .filter((s) => s === "all" || n(s))
+    .map((s) => `<button class="chip" data-sev="${s}" aria-pressed="${s === "all"}">${s === "all" ? `All (${r.findings.length})` : `${s} (${n(s)})`}</button>`)
+    .join("");
   $("report").innerHTML = `
+    ${verdict}
     <div class="scorewrap">
       <svg class="ring" viewBox="0 0 104 104" role="img" aria-label="Security score ${r.score} of 100">
         <circle class="track" cx="52" cy="52" r="45"></circle>
@@ -161,17 +207,96 @@ function runScan() {
         <div class="hash">SHA-256 ${reportHash(r)}</div>
       </div>
     </div>
+    ${r.findings.length ? `<div class="chips" role="group" aria-label="Filter findings by severity">${chips}</div>` : ""}
     ${r.findings.length ? r.findings.map((f) => `
-      <article class="finding ${f.severity}">
+      <article class="finding ${f.severity}" data-sev="${f.severity}">
         <span class="sev ${f.severity}">${f.severity}</span> <strong>${f.id}</strong>
+        <button class="linejump" data-line="${f.line}" title="Jump to this line in the source">line ${f.line} ↗</button>
         <h3>${esc(f.title)}</h3>
-        <p>${esc(f.detail)} — line ${f.line}</p>
+        <p>${esc(f.detail)}</p>
         <p><code>${esc(f.snippet)}</code></p>
         <p>Fix: ${esc(f.advice)}</p>
       </article>`).join("")
       : `<p class="empty">No findings. Ship it — after a human review.</p>`}`;
   $("downloads").hidden = false;
+  for (const chip of document.querySelectorAll(".chip")) {
+    chip.onclick = () => {
+      for (const c of document.querySelectorAll(".chip")) c.setAttribute("aria-pressed", String(c === chip));
+      for (const el of document.querySelectorAll(".finding"))
+        el.hidden = chip.dataset.sev !== "all" && el.dataset.sev !== chip.dataset.sev;
+    };
+  }
+  for (const btn of document.querySelectorAll(".linejump")) {
+    btn.onclick = () => jumpToLine(Number(btn.dataset.line));
+  }
 }
+
+function jumpToLine(line) {
+  const ta = $("source");
+  const lines = ta.value.split("\n");
+  let start = 0;
+  for (let i = 0; i < line - 1 && i < lines.length; i++) start += lines[i].length + 1;
+  ta.focus();
+  ta.setSelectionRange(start, start + (lines[line - 1] || "").length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 19;
+  ta.scrollTop = Math.max(0, (line - 4) * lh);
+  ta.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function runCompare() {
+  const [vulnSrc, safeSrc] = await Promise.all([
+    fetch("../examples/vulnerable-vault/src/lib.rs").then((r) => r.text()),
+    fetch("../examples/safe-vault/src/lib.rs").then((r) => r.text()),
+  ]);
+  const a = scanSource(vulnSrc, "examples/vulnerable-vault/src/lib.rs");
+  const b = scanSource(safeSrc, "examples/safe-vault/src/lib.rs");
+  const card = (label, r, color) => {
+    const counts = {};
+    for (const f of r.findings) counts[f.severity] = (counts[f.severity] || 0) + 1;
+    const summary = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
+    const top = r.findings[0];
+    return `<div class="compare-card">
+      <div class="scoremeta">${label}</div>
+      <div class="big" style="color:${color}">${r.score}/100 (${r.grade})</div>
+      <div class="bar"><i style="width:${r.score}%;background:${color}"></i></div>
+      <div class="scoremeta">${r.findings.length} findings (${summary})</div>
+      ${top ? `<p class="empty">Worst: <strong>${top.id}</strong> — ${esc(top.title)}</p>` : ""}
+      <div class="hash">SHA-256 ${reportHash(r)}</div>
+    </div>`;
+  };
+  $("compare-body").innerHTML = `<div class="compare-grid">
+    ${card("❌ Vulnerable vault — no auth, no init guard, unchecked amounts", a, "var(--critical)")}
+    <div class="vs">→<br>+${b.score - a.score} pts<br>with auth, guards,<br>TTL &amp; events</div>
+    ${card("✅ Safe vault — same features, hardened (hash anchored on testnet)", b, "var(--accent)")}
+  </div>`;
+  $("compare").hidden = false;
+  $("compare").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("compare-btn").onclick = runCompare;
+
+// Paste or drop a contract and it scans itself — no button hunt.
+let debounce = null;
+$("source").addEventListener("input", () => {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => { if ($("source").value.trim()) runScan(); }, 400);
+});
+$("source").addEventListener("dragover", (e) => { e.preventDefault(); $("source").classList.add("dragover"); });
+$("source").addEventListener("dragleave", () => $("source").classList.remove("dragover"));
+$("source").addEventListener("drop", async (e) => {
+  e.preventDefault();
+  $("source").classList.remove("dragover");
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  $("source").value = await f.text();
+  currentName = f.name;
+  runScan();
+});
+$("copy-md").onclick = async () => {
+  if (!current) return;
+  await navigator.clipboard.writeText(toMarkdown(current));
+  $("copy-md").textContent = "Copied ✓";
+  setTimeout(() => { $("copy-md").textContent = "Copy Markdown report"; }, 1600);
+};
 
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -185,7 +310,9 @@ $("dl-json").onclick = () => current && download("sentinel-report.json",
   JSON.stringify({ ...current, reportHash: reportHash(current) }, null, 2), "application/json");
 
 // Show the demo immediately: vulnerable vault first, so the contrast is one click away.
+// Deep link: web/index.html#compare opens straight on the side-by-side contrast.
 loadExample("../examples/vulnerable-vault/src/lib.rs", "examples/vulnerable-vault/src/lib.rs");
+if (location.hash.includes("compare")) runCompare();
 </script>
 </body>
 </html>

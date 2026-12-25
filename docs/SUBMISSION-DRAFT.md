@@ -7,7 +7,7 @@
 **Description:**
 Stellar shipped ZK, agent payments, RWAs and cross-chain rails in 2026, but
 Soroban developers still deploy without a fast, Soroban-specific security
-check. Soroban Sentinel scans a contract with 14 deterministic detectors for
+check. Soroban Sentinel scans a contract with 16 deterministic detectors for
 the bug classes that actually drain or brick Soroban contracts — missing or
 wrong-address `require_auth` (critical), token movement without
 authorization, unguarded `initialize`/`set_admin`/`upgrade`, discarded
@@ -28,7 +28,7 @@ registry dogfoods Sentinel: its self-scan initially flagged SS005, we fixed
 it, re-scanned 100/100 A, redeployed and re-seeded.
 
 **Repo:** https://github.com/lusiana27/soroban-sentinel
-**How to run:** `npm install && npm run demo` · tests `npm test` (11/11) ·
+**How to run:** `npm install && npm run demo` · tests `npm test` (15/15) ·
 web UI `npm run ui` → http://localhost:4173/web/ (same scanner module,
 client-side, code never leaves the page)
 **Video:** `docs/soroban-sentinel-demo.mp4` in repo (2:00, subtitled)
@@ -45,7 +45,7 @@ client-side, code never leaves the page)
   (Horizon testnet, ledger 6248034)
 
 **Honest status:** scanner/scoring/reports/web UI/registry contract working
-and tested (11/11 JS + 2/2 Rust). Not yet: full Rust AST parsing
+and tested (15/15 JS + 2/2 Rust). Not yet: full Rust AST parsing
 (brace-counting entry-point extraction), mainnet attestation. A scanner is a
 first pass, not a replacement for a human audit.
 

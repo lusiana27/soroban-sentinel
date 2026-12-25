@@ -135,3 +135,54 @@ test("SS002: private helper covered by authorized caller is not flagged", () => 
   const bare = `pub fn go(env: Env) { token.transfer(&env, &env, &1); }`;
   assert.ok(scanSource(bare, "bare.rs").findings.some((f) => f.id === "SS002"));
 });
+
+test("SS015 flags require_auth after mutation, passes when auth is first", () => {
+  const bad = `
+    pub fn withdraw(env: Env, from: Address, amount: i128) {
+        env.storage().persistent().set(&from, &0i128);
+        from.require_auth();
+    }`;
+  const good = `
+    pub fn withdraw(env: Env, from: Address, amount: i128) {
+        from.require_auth();
+        env.storage().persistent().set(&from, &0i128);
+    }`;
+  assert.ok(hasId(bad, "SS015"));
+  assert.ok(!hasId(good, "SS015"));
+  // No auth at all stays SS001's job, not double-reported as SS015.
+  assert.ok(!hasId(bad.replace("from.require_auth();", ""), "SS015"));
+});
+
+test("SS016 flags balance/admin in temporary storage, allows allowance-style use", () => {
+  const bad = `
+    pub fn deposit(env: Env, from: Address, balance: i128) {
+        env.storage().temporary().set(&from, &balance);
+    }`;
+  const ok = `
+    pub fn approve(env: Env, from: Address, spender: Address, amount: i128) {
+        env.storage().temporary().set(&(from, spender), &amount);
+    }`;
+  assert.ok(hasId(bad, "SS016"));
+  assert.ok(!hasId(ok, "SS016"));
+});
+
+test("SS015/SS016 do not change the demo scores or the attested hash", () => {
+  const a = scanSource(vuln, "examples/vulnerable-vault/src/lib.rs");
+  const b = scanSource(safe, "examples/safe-vault/src/lib.rs");
+  assert.equal(a.score, 0); assert.equal(a.findings.length, 13);
+  assert.equal(b.score, 88); assert.equal(b.findings.length, 1);
+  assert.equal(reportHash(b), "b78952960af78c0b43a5c2ac824a70b3b6dbd52d9f20d9ff389edc0f9dcc074b");
+});
+
+test("CLI --fail-on is a CI gate: vulnerable exits 1, safe exits 0", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const cli = new URL("../src/cli.mjs", import.meta.url).pathname;
+  const run = (f) => {
+    try {
+      execFileSync(process.execPath, [cli, "scan", f, "--fail-on", "high"], { stdio: "pipe" });
+      return 0;
+    } catch (e) { return e.status; }
+  };
+  assert.equal(run(new URL("../examples/vulnerable-vault/src/lib.rs", import.meta.url).pathname), 1);
+  assert.equal(run(new URL("../examples/safe-vault/src/lib.rs", import.meta.url).pathname), 0);
+});

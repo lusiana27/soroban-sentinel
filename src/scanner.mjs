@@ -331,6 +331,55 @@ export const DETECTORS = [
       return hits;
     },
   },
+  {
+    id: "SS015",
+    severity: "high",
+    title: "require_auth called after state mutation / token movement (auth too late)",
+    advice:
+      "Authorize first, then mutate: move require_auth to the top of the entry point, before any storage write or token transfer/mint/burn, so an unauthorized call fails before effects happen.",
+    test(lines, ctx) {
+      const hits = [];
+      for (const fn of ctx.functions) {
+        if (!fn.isPublic || /^(initialize|init|__constructor)$/.test(fn.name)) continue;
+        const bodyLines = fn.body.split("\n");
+        const authAt = bodyLines.findIndex((l) => /require_auth/.test(l));
+        if (authAt === -1) continue; // no auth at all is SS001/SS007's job
+        const mutateAt = bodyLines.findIndex(
+          (l) => /\.(set|remove)\s*\(/.test(l) || /\.(transfer|transfer_from|mint|burn)\s*\(/.test(l),
+        );
+        if (mutateAt !== -1 && mutateAt < authAt) {
+          hits.push({
+            line: fn.line + mutateAt,
+            snippet: bodyLines[mutateAt].trim(),
+            detail: `pub fn ${fn.name} mutates state/moves tokens on this line but only calls require_auth ${authAt - mutateAt} line(s) later`,
+          });
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "SS016",
+    severity: "medium",
+    title: "Balance/admin/owner value kept in temporary storage (expires)",
+    advice:
+      "Temporary entries expire and are deleted, not archived-and-restorable. Keep balances, admin and ownership in persistent/instance storage with extend_ttl; reserve temporary storage for short-lived data like allowances.",
+    test(lines) {
+      const hits = [];
+      lines.forEach((line, i) => {
+        if (/storage\(\)\.temporary\(\)\.set\s*\(/.test(line) &&
+            /(balance|admin|owner|total_supply|supply)/i.test(line) &&
+            !line.trim().startsWith("//")) {
+          hits.push({
+            line: i + 1,
+            snippet: line.trim(),
+            detail: "long-lived value (balance/admin/owner/supply) written to temporary storage, which expires and is deleted",
+          });
+        }
+      });
+      return hits;
+    },
+  },
 ];
 
 // Minimal Rust function extractor: finds `pub fn name(...) { ... }` spans

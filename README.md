@@ -6,9 +6,14 @@ Built for Stellar Hacks: Full Orbit (Dec 2026).
 ## ▶ Try it live (30 seconds, no install, no wallet)
 
 **[Open the live scanner](https://raw.githack.com/lusiana27/soroban-sentinel/main/web/index.html)**
-— it loads the vulnerable vault and scans it immediately (0/100, 13 findings).
-Click **Load safe vault** for the contrast (88/100), or paste/open your own
-`.rs` contract. Everything runs in your browser; your code never leaves the page.
+— it loads the vulnerable vault and scans it immediately (0/100, 13 findings,
+with a plain-English "Do not deploy" verdict). Hit
+**⚖ Compare vulnerable vs safe** for the side-by-side contrast (0/100 → 88/100),
+click any finding's line button to jump to the offending code, filter by
+severity, or paste/drop your own `.rs` contract — it scans itself.
+Everything runs in your browser; your code never leaves the page.
+
+![Vulnerable vault 0/100 vs safe vault 88/100](docs/contrast.svg)
 
 - 🎬 [2-minute demo video](docs/soroban-sentinel-demo.mp4)
 - ⛓️ [On-chain attestation tx (testnet)](https://stellar.expert/explorer/testnet/tx/ce45884401e337823ecb6d889663d7e16097f705d2bf3e53a7467b978bc357cb)
@@ -23,7 +28,7 @@ Soroban Sentinel does.
 
 ## What it does
 
-1. **Scans** a Soroban Rust contract with 14 deterministic detectors tuned to
+1. **Scans** a Soroban Rust contract with 16 deterministic detectors tuned to
    Soroban bug classes:
    - SS001 state-mutating entry point without `require_auth` (critical)
    - SS014 `require_auth` on a caller-supplied address in admin/upgrade path
@@ -38,6 +43,10 @@ Soroban Sentinel does.
    - SS008 cross-contract balance/price values trusted blindly (medium)
    - SS011 `i128` amount parameter without positivity check (medium)
    - SS013 unbounded loop over caller-supplied `Vec`/`Map`/count → budget DoS (medium)
+   - SS015 `require_auth` called *after* the state mutation/token movement
+     it was meant to guard — auth too late (high)
+   - SS016 balance/admin/owner value kept in temporary storage, which
+     expires and is deleted instead of archived (medium)
    - SS009 ledger timestamp gating value decisions (low)
    - SS010 no events for state changes (low)
 2. **Scores** the contract 0–100 with a grade, and emits text / JSON /
@@ -54,13 +63,14 @@ Soroban Sentinel does.
 
 ```bash
 npm install
-npm test          # 11 tests (+ 2 Rust registry tests: cargo test in contracts/registry)
+npm test          # 15 tests (+ 2 Rust registry tests: cargo test in contracts/registry)
 npm run ui        # web UI at http://localhost:4173/web/
 npm run demo      # scans the vulnerable vs safe example vaults
 node src/cli.mjs scan path/to/contract.rs          # text report
 node src/cli.mjs scan path/to/contract.rs --md     # markdown report
 node src/cli.mjs scan path/to/contract.rs --json   # JSON report
 node src/cli.mjs scan path/to/contract.rs --attest # + anchor hash on testnet
+node src/cli.mjs scan path/to/contract.rs --fail-on high  # CI gate: exit 1 on high+
 ```
 
 No environment variables, no secrets. `--attest` uses a throwaway
@@ -89,13 +99,14 @@ timestamped security posture instead of a PDF nobody can verify.
 
 ## Honest status / roadmap
 
-Working now: scanner (14 detectors), scoring, three report formats, a
+Working now: scanner (16 detectors), scoring, three report formats, a CI
+`--fail-on` gate, a
 browser UI (`npm run ui`) that runs the exact same scanner module
 client-side, and a Soroban attestation-registry contract live on testnet
 with 4 seeded, verified attestations ([docs/REGISTRY.md](docs/REGISTRY.md)).
 Real scans of the official `stellar/soroban-examples` token and atomic_swap
 contracts are in [docs/REAL-SCANS.md](docs/REAL-SCANS.md) — that pass found
-and fixed a false positive in SS002. Tests: 11/11 JS + 2/2 Rust.
+and fixed a false positive in SS002. Tests: 15/15 JS + 2/2 Rust.
 Demo video (2 min, subtitled): [docs/soroban-sentinel-demo.mp4](docs/soroban-sentinel-demo.mp4).
 Not yet: full Rust AST parsing (entry-point extraction is brace-counting),
 mainnet attestation. A scanner is a first pass, not a replacement for a
