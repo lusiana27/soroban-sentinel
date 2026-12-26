@@ -1,4 +1,4 @@
-# DoraHacks submission — Stellar Hacks: Full Orbit (READY, do not submit without Pejuang approval)
+# DoraHacks submission — Stellar Hacks: Full Orbit (submitted 2026-12-16, build 54965; deadline 2026-12-30 03:00 WIB — do not resubmit/edit without Pejuang approval)
 
 **Project name:** Soroban Sentinel
 
@@ -8,12 +8,14 @@
 Stellar shipped ZK, agent payments, RWAs and cross-chain rails in 2026, but
 Soroban developers still deploy without a fast, Soroban-specific security
 check. Soroban Sentinel scans a contract with 16 deterministic detectors for
-the bug classes that actually drain or brick Soroban contracts — missing or
-wrong-address `require_auth` (critical), token movement without
-authorization, unguarded `initialize`/`set_admin`/`upgrade`, discarded
-`try_invoke_contract` results, storage writes without TTL extension,
-unchecked amount arithmetic and `i128` positivity, unbounded loops over
-caller-supplied collections, panic paths — scores it 0–100 with a grade,
+the bug classes that actually drain or brick Soroban contracts — missing,
+wrong-address or too-late `require_auth` (SS001/SS014 critical, SS015
+high), token movement without authorization, unguarded
+`initialize`/`set_admin`/`upgrade`, discarded `try_invoke_contract`
+results, storage writes without TTL extension, balance/admin values in
+expiring temporary storage (SS016), unchecked amount arithmetic and
+`i128` positivity, unbounded loops over caller-supplied collections,
+panic paths — scores it 0–100 with a grade,
 emits text/JSON/Markdown reports with file:line and a concrete fix per
 finding, and anchors the report hash + score in a Soroban registry contract
 on Stellar testnet, so the audit trail is publicly verifiable instead of a
@@ -23,7 +25,9 @@ reproduces the hash; `verify(hash, score)` on-chain confirms it was anchored.
 Proof it works: our intentionally vulnerable vault scores 0/100 (13 findings,
 3 critical); the hardened version scores 88/100. We scanned the official
 `stellar/soroban-examples` token (76/B) and atomic_swap (64/C) contracts —
-that pass found and fixed a false positive in our own SS002 detector. The
+that pass found and fixed a false positive in our own SS002 detector, and
+a 2026-12-26 re-scan with all 16 detectors left both scores unchanged
+(docs/REAL-SCANS.md, with reproduction commands). The
 registry dogfoods Sentinel: its self-scan initially flagged SS005, we fixed
 it, re-scanned 100/100 A, redeployed and re-seeded.
 

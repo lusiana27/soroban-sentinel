@@ -244,10 +244,21 @@ function jumpToLine(line) {
 }
 
 async function runCompare() {
-  const [vulnSrc, safeSrc] = await Promise.all([
-    fetch("../examples/vulnerable-vault/src/lib.rs").then((r) => r.text()),
-    fetch("../examples/safe-vault/src/lib.rs").then((r) => r.text()),
-  ]);
+  let vulnSrc, safeSrc;
+  try {
+    const [a, b] = await Promise.all([
+      fetch("../examples/vulnerable-vault/src/lib.rs"),
+      fetch("../examples/safe-vault/src/lib.rs"),
+    ]);
+    if (!a.ok || !b.ok) throw new Error("example fetch failed");
+    [vulnSrc, safeSrc] = await Promise.all([a.text(), b.text()]);
+  } catch {
+    $("compare-body").innerHTML = `<p class="empty">Could not load the example vaults —
+      serve the repo with <code>npm run ui</code>, or paste a contract above instead.</p>`;
+    $("compare").hidden = false;
+    $("compare").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   const a = scanSource(vulnSrc, "examples/vulnerable-vault/src/lib.rs");
   const b = scanSource(safeSrc, "examples/safe-vault/src/lib.rs");
   const card = (label, r, color) => {

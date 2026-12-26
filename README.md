@@ -106,7 +106,10 @@ client-side, and a Soroban attestation-registry contract live on testnet
 with 4 seeded, verified attestations ([docs/REGISTRY.md](docs/REGISTRY.md)).
 Real scans of the official `stellar/soroban-examples` token and atomic_swap
 contracts are in [docs/REAL-SCANS.md](docs/REAL-SCANS.md) — that pass found
-and fixed a false positive in SS002. Tests: 15/15 JS + 2/2 Rust.
+and fixed a false positive in SS002, and a 2026-12-26 re-scan with all 16
+detectors (incl. the new SS015/SS016) left both scores unchanged
+(token 76/B, atomic_swap 64/C), with exact reproduction commands in that
+file. Tests: 15/15 JS + 2/2 Rust.
 Demo video (2 min, subtitled): [docs/soroban-sentinel-demo.mp4](docs/soroban-sentinel-demo.mp4).
 Not yet: full Rust AST parsing (entry-point extraction is brace-counting),
 mainnet attestation. A scanner is a first pass, not a replacement for a
