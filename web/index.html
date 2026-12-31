@@ -82,7 +82,7 @@
 <body>
 <header>
   <h1><span class="shield">⛨</span> Soroban Sentinel</h1>
-  <p class="tagline">A fast, Soroban-specific security check before you deploy: 16 deterministic
+  <p class="tagline">A fast, Soroban-specific security check before you deploy: 19 deterministic
   detectors for the bug classes that actually drain Soroban contracts — missing, wrong-address or
   too-late <code>require_auth</code>, unguarded <code>initialize</code>, token movement without
   authorization, discarded <code>try_invoke_contract</code> results, storage without TTL extension,
@@ -187,7 +187,7 @@ function runScan() {
     ? `<div class="verdict bad">⛔ Do not deploy yet — ${n("high")} high-severity finding(s) need fixing first.</div>`
     : r.findings.length
     ? `<div class="verdict warn">⚠ Review before deploying — no critical/high findings, ${r.findings.length} lower-severity item(s) below.</div>`
-    : `<div class="verdict good">✓ No findings from 16 detectors. Still get a human review before mainnet.</div>`;
+    : `<div class="verdict good">✓ No findings from 19 detectors. Still get a human review before mainnet.</div>`;
   const chips = ["all", "critical", "high", "medium", "low"]
     .filter((s) => s === "all" || n(s))
     .map((s) => `<button class="chip" data-sev="${s}" aria-pressed="${s === "all"}">${s === "all" ? `All (${r.findings.length})` : `${s} (${n(s)})`}</button>`)

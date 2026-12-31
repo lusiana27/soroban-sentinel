@@ -1,4 +1,4 @@
-# DoraHacks submission — Stellar Hacks: Full Orbit (submitted 2026-12-16, build 54965; deadline 2026-12-30 03:00 WIB — do not resubmit/edit without Pejuang approval)
+# DoraHacks submission — Stellar Hacks: Full Orbit (submitted 2026-12-16, build 54965; deadline extended to 2027-01-02 00:00 WIB — do not resubmit/edit without Pejuang approval)
 
 **Project name:** Soroban Sentinel
 
@@ -7,13 +7,16 @@
 **Description:**
 Stellar shipped ZK, agent payments, RWAs and cross-chain rails in 2026, but
 Soroban developers still deploy without a fast, Soroban-specific security
-check. Soroban Sentinel scans a contract with 16 deterministic detectors for
+check. Soroban Sentinel scans a contract with 19 deterministic detectors for
 the bug classes that actually drain or brick Soroban contracts — missing,
 wrong-address or too-late `require_auth` (SS001/SS014 critical, SS015
 high), token movement without authorization, unguarded
 `initialize`/`set_admin`/`upgrade`, discarded `try_invoke_contract`
 results, storage writes without TTL extension, balance/admin values in
-expiring temporary storage (SS016), unchecked amount arithmetic and
+expiring temporary storage (SS016), caller-supplied token addresses
+trusted for transfer + balance credit (SS017 fake-token attack),
+truncating `as u32/u64/usize` value casts (SS018), ledger
+sequence/timestamp used as randomness (SS019), unchecked amount arithmetic and
 `i128` positivity, unbounded loops over caller-supplied collections,
 panic paths — scores it 0–100 with a grade,
 emits text/JSON/Markdown reports with file:line and a concrete fix per
@@ -26,13 +29,14 @@ Proof it works: our intentionally vulnerable vault scores 0/100 (13 findings,
 3 critical); the hardened version scores 88/100. We scanned the official
 `stellar/soroban-examples` token (76/B) and atomic_swap (64/C) contracts —
 that pass found and fixed a false positive in our own SS002 detector, and
-a 2026-12-26 re-scan with all 16 detectors left both scores unchanged
+re-scans with all 16 detectors (2026-12-26) and all 19 detectors
+(2026-12-30) left both scores, findings, and report hashes unchanged
 (docs/REAL-SCANS.md, with reproduction commands). The
 registry dogfoods Sentinel: its self-scan initially flagged SS005, we fixed
 it, re-scanned 100/100 A, redeployed and re-seeded.
 
 **Repo:** https://github.com/lusiana27/soroban-sentinel
-**How to run:** `npm install && npm run demo` · tests `npm test` (15/15) ·
+**How to run:** `npm install && npm run demo` · tests `npm test` (19/19) ·
 web UI `npm run ui` → http://localhost:4173/web/ (same scanner module,
 client-side, code never leaves the page)
 **Video:** `docs/soroban-sentinel-demo.mp4` in repo (2:00, subtitled)
@@ -49,7 +53,7 @@ client-side, code never leaves the page)
   (Horizon testnet, ledger 6248034)
 
 **Honest status:** scanner/scoring/reports/web UI/registry contract working
-and tested (15/15 JS + 2/2 Rust). Not yet: full Rust AST parsing
+and tested (19/19 JS + 2/2 Rust). Not yet: full Rust AST parsing
 (brace-counting entry-point extraction), mainnet attestation. A scanner is a
 first pass, not a replacement for a human audit.
 

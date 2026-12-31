@@ -380,6 +380,104 @@ export const DETECTORS = [
       return hits;
     },
   },
+  {
+    id: "SS017",
+    severity: "high",
+    title: "Caller-supplied token address trusted for transfer + balance credit (fake-token attack)",
+    advice:
+      "Do not trust a token/asset address parameter: load the configured token from storage (or assert the parameter equals it) before transferring and crediting balances. Otherwise an attacker passes a fake token contract whose transfer is a no-op and still gets credited.",
+    test(lines, ctx) {
+      const hits = [];
+      for (const fn of ctx.functions) {
+        if (!fn.isPublic || /^(initialize|init|__constructor)$/.test(fn.name)) continue;
+        // Must move tokens and credit/write state — that pairing is what
+        // makes a fake token profitable.
+        if (!/\.(transfer|transfer_from)\s*\(/.test(fn.body)) continue;
+        if (!/\.set\s*\(/.test(fn.body)) continue;
+        for (const p of parseParams(fn)) {
+          if (!/^(token|asset)/i.test(p.name) || !/\bAddress\b/.test(p.type)) continue;
+          const clientFromParam = new RegExp(
+            `Client::new\\s*\\([^)]*&\\s*${p.name}\\b`
+          );
+          if (!clientFromParam.test(fn.body)) continue;
+          // Safe pattern: token read back from storage, or the parameter
+          // is compared against the stored/configured token.
+          const readsStoredToken =
+            /\.get\s*\([^)]*(token|asset)/i.test(fn.body) ||
+            new RegExp(`\\b\\w*(token|asset)\\w*\\s*(?::[^=]+)?=[^;]*\\.get\\s*\\(`, "i").test(fn.body);
+          const compared = new RegExp(
+            `\\b${p.name}\\s*(==|!=)|(?:==|!=)\\s*&?${p.name}\\b`
+          ).test(fn.body);
+          if (!readsStoredToken && !compared) {
+            hits.push({
+              line: fn.line,
+              snippet: fn.signature,
+              detail: `pub fn ${fn.name} builds a token client from caller-supplied ${p.name}, transfers, and writes state without checking ${p.name} against a stored token — a fake token contract can no-op the transfer while the balance is still credited`,
+            });
+          }
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "SS018",
+    severity: "medium",
+    title: "Value cast to smaller integer type truncates amount/balance (as u32/u64/usize)",
+    advice:
+      "Use try_into()/try_from() with an error path (or keep i128/u128) instead of `as` casts on amounts: `as` silently truncates large values, so accounting diverges from the real balance.",
+    test(lines) {
+      const hits = [];
+      lines.forEach((line, i) => {
+        if (line.trim().startsWith("//")) return;
+        const m = line.match(
+          /\b\w*(?:amount|balance|total|supply|fee|price|shares)\w*\s+as\s+(u32|u64|usize)\b/i
+        );
+        if (m) {
+          hits.push({
+            line: i + 1,
+            snippet: line.trim(),
+            detail: `value-like variable cast with \`as ${m[1]}\` — truncation is silent for large i128 amounts; use a checked conversion`,
+          });
+        }
+      });
+      return hits;
+    },
+  },
+  {
+    id: "SS019",
+    severity: "medium",
+    title: "Ledger sequence/timestamp used as randomness (predictable winner/draw)",
+    advice:
+      "Ledger sequence and timestamp are public and validator-influenced — never derive winners, draws, or random outcomes from them. Use a commit-reveal scheme or an external randomness/VRF source. (Distinct from SS009: there the timestamp gates a deadline; here it decides an outcome.)",
+    test(lines, ctx) {
+      const hits = [];
+      lines.forEach((line, i) => {
+        if (line.trim().startsWith("//")) return;
+        if (!/ledger\(\)\.(sequence|timestamp)\s*\(\)/.test(line)) return;
+        const window = lines.slice(Math.max(0, i - 2), i + 3).join("\n");
+        const keywordNear = /\b(random|rand|winner|lottery|draw|raffle|jackpot)\b/i.test(window);
+        const moduloSameLine = /%/.test(line);
+        // `let seed = env.ledger().sequence(); ... seed % n` — the modulo
+        // lands on the derived variable later in the same function.
+        let derivedModulo = false;
+        const assign = line.match(/\blet\s+(?:mut\s+)?([a-zA-Z_]\w*)\s*(?::[^=]+)?=/);
+        if (assign) {
+          const fn = ctx.functionAt(i);
+          const scope = fn ? fn.body : window;
+          derivedModulo = new RegExp(`\\b${assign[1]}\\s*%`).test(scope);
+        }
+        if (keywordNear || moduloSameLine || derivedModulo) {
+          hits.push({
+            line: i + 1,
+            snippet: line.trim(),
+            detail: "ledger sequence/timestamp feeds a modulo/random/winner decision — predictable and validator-influenced",
+          });
+        }
+      });
+      return hits;
+    },
+  },
 ];
 
 // Minimal Rust function extractor: finds `pub fn name(...) { ... }` spans

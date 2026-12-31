@@ -5,9 +5,10 @@ Requires: python3 + Pillow + ffmpeg on PATH.
 Usage:    python3 tools/make_demo_video.py [output.mp4]
 
 Every number on the slides is taken from a verified run of the scanner
-(npm test 15/15, demo vaults 0/100 vs 88/100, real scans token 76/B and
-atomic_swap 64/C re-scanned 2026-12-26 with all 16 detectors). If a score
-or detector count changes, update the slides here and re-render.
+(npm test 19/19, demo vaults 0/100 vs 88/100, real scans token 76/B and
+atomic_swap 64/C re-scanned 2026-12-30 with all 19 detectors, no new
+findings, scores unchanged). If a score or detector count changes,
+update the slides here and re-render.
 """
 import subprocess
 import sys
@@ -61,18 +62,20 @@ SLIDES = [
       "Sentinel checks exactly these bug classes,",
       "before you deploy."],
      "The bug classes that drain Soroban contracts are Soroban-specific. Generic linters miss them."),
-    ("16 DETECTORS",
+    ("19 DETECTORS",
      ["SS001 missing require_auth (critical)",
       "SS014 wrong-address require_auth (critical)",
       "SS015 require_auth AFTER the mutation (high)",
-      "SS002 token movement without auth",
+      "SS017 caller-supplied token trusted (fake-token, high)",
+      "SS002 token movement w/o auth · SS012 discarded try_invoke",
       "SS003 re-initialization  ·  SS007 unguarded upgrade",
-      "SS012 discarded try_invoke_contract result",
-      "SS004 panic paths  ·  SS005 no extend_ttl",
       "SS016 balance/admin in temporary storage",
+      "SS018 truncating cast on amount/balance (medium)",
+      "SS019 ledger sequence/timestamp as randomness (medium)",
+      "SS004 panic paths  ·  SS005 no extend_ttl",
       "SS006 unchecked arithmetic  ·  SS011 i128 positivity",
       "SS013 unbounded caller loops  ·  SS009/SS010 low"],
-     "Sixteen deterministic detectors, including auth-too-late and expiring temporary storage."),
+     "Nineteen deterministic detectors, including fake-token trust and ledger randomness."),
     ("DEMO: VULNERABLE VAULT",
      ["$ node src/cli.mjs scan examples/vulnerable-vault/src/lib.rs",
       "",
@@ -122,10 +125,10 @@ SLIDES = [
      ["Scanned stellar/soroban-examples token (76/B)",
       "and atomic_swap (64/C) - docs/REAL-SCANS.md",
       "Found and fixed a false positive (SS002).",
-      "Re-scanned 2026-12-26 with all 16 detectors:",
-      "scores unchanged, SS015/SS016 clean.",
+      "Re-scanned 2026-12-30 with all 19 detectors:",
+      "no new findings, scores unchanged.",
       "",
-      "Tests: 15/15 JS + 2/2 Rust registry",
+      "Tests: 19/19 JS + 2/2 Rust registry",
       "Repo: github.com/lusiana27/soroban-sentinel",
       "",
       "A first pass, not a replacement for a human audit."],

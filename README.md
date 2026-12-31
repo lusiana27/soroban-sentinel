@@ -28,7 +28,7 @@ Soroban Sentinel does.
 
 ## What it does
 
-1. **Scans** a Soroban Rust contract with 16 deterministic detectors tuned to
+1. **Scans** a Soroban Rust contract with 19 deterministic detectors tuned to
    Soroban bug classes:
    - SS001 state-mutating entry point without `require_auth` (critical)
    - SS014 `require_auth` on a caller-supplied address in admin/upgrade path
@@ -47,6 +47,12 @@ Soroban Sentinel does.
      it was meant to guard — auth too late (high)
    - SS016 balance/admin/owner value kept in temporary storage, which
      expires and is deleted instead of archived (medium)
+   - SS017 caller-supplied token address trusted for transfer + balance
+     credit without checking the stored token → fake-token attack (high)
+   - SS018 value cast `as u32/u64/usize` silently truncating
+     amount/balance/total/supply/fee/price/shares (medium)
+   - SS019 ledger sequence/timestamp used as randomness for a
+     winner/draw — predictable, validator-influenced (medium)
    - SS009 ledger timestamp gating value decisions (low)
    - SS010 no events for state changes (low)
 2. **Scores** the contract 0–100 with a grade, and emits text / JSON /
@@ -63,7 +69,7 @@ Soroban Sentinel does.
 
 ```bash
 npm install
-npm test          # 15 tests (+ 2 Rust registry tests: cargo test in contracts/registry)
+npm test          # 19 tests (+ 2 Rust registry tests: cargo test in contracts/registry)
 npm run ui        # web UI at http://localhost:4173/web/
 npm run demo      # scans the vulnerable vs safe example vaults
 node src/cli.mjs scan path/to/contract.rs          # text report
@@ -99,7 +105,7 @@ timestamped security posture instead of a PDF nobody can verify.
 
 ## Honest status / roadmap
 
-Working now: scanner (16 detectors), scoring, three report formats, a CI
+Working now: scanner (19 detectors), scoring, three report formats, a CI
 `--fail-on` gate, a
 browser UI (`npm run ui`) that runs the exact same scanner module
 client-side, and a Soroban attestation-registry contract live on testnet
@@ -109,7 +115,9 @@ contracts are in [docs/REAL-SCANS.md](docs/REAL-SCANS.md) — that pass found
 and fixed a false positive in SS002, and a 2026-12-26 re-scan with all 16
 detectors (incl. the new SS015/SS016) left both scores unchanged
 (token 76/B, atomic_swap 64/C), with exact reproduction commands in that
-file. Tests: 15/15 JS + 2/2 Rust.
+file; a 2026-12-30 re-scan with all 19 detectors (incl. SS017–SS019)
+again left both scores, findings, and report hashes unchanged.
+Tests: 19/19 JS + 2/2 Rust.
 Demo video (2 min, subtitled): [docs/soroban-sentinel-demo.mp4](docs/soroban-sentinel-demo.mp4).
 Not yet: full Rust AST parsing (entry-point extraction is brace-counting),
 mainnet attestation. A scanner is a first pass, not a replacement for a

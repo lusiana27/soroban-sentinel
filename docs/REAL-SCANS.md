@@ -5,6 +5,34 @@ Sources are from `stellar/soroban-examples` (official examples repo),
 scanned as single files. The original pass (2026-12-16) anchored both
 reports in the testnet registry (see REGISTRY.md, ids 1–2).
 
+## Re-scan with all 19 detectors (2026-12-30)
+
+After SS017 (caller-supplied token address trusted for transfer + balance
+credit — fake-token attack), SS018 (truncating `as u32/u64/usize` value
+cast), and SS019 (ledger sequence/timestamp used as randomness) were
+added, both contracts were re-fetched from `stellar/soroban-examples` at
+the same commit `2c482d3eafba836731fcde04569bf07aeac0aeaa` and re-scanned
+with the full 19-detector set. **Scores, findings, and report hashes are
+unchanged** (token 76/B, hash `238ead45…cb5c`; atomic_swap 64/C, hash
+`8db83437…7976c6`) — none of the three new detectors fires, and manual
+triage confirms that is correct, not a miss:
+
+- token: no entry point takes a token/asset address parameter or builds a
+  token client from one (it *is* the token), no value variable is cast
+  `as u32/u64/usize`, and the ledger is never read for randomness — no
+  SS017/SS018/SS019.
+- atomic_swap: `swap` does take `token_a`/`token_b` addresses and the
+  private `move_token` helper builds `token::Client::new(env, token)`,
+  but the contract writes no storage and credits no internal balance —
+  both parties authorize the exact token/amount pairs via
+  `require_auth_for_args`, so there is no fake-token credit to steal and
+  SS017 correctly stays silent. No truncating value cast and no ledger
+  randomness either — no SS018/SS019.
+
+The demo vaults are likewise unchanged: vulnerable-vault 0/100 (13
+findings), safe-vault 88/100 (1 finding), attested safe-vault hash
+`b7895296…074b` intact.
+
 ## Re-scan with all 16 detectors (2026-12-26)
 
 After SS015 (auth too late) and SS016 (balance/admin/owner in temporary

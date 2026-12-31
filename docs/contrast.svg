@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-label="Soroban Sentinel contrast: vulnerable vault 0 of 100 versus safe vault 88 of 100">
 <rect width="960" height="380" rx="16" fill="#0b0e14"/>
 <text x="40" y="52" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="28" font-weight="700" fill="#e6ebf5">⛨ Soroban Sentinel — same vault, before vs after</text>
-<text x="40" y="82" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#93a1b8">16 deterministic Soroban detectors · runs in your browser · report hash anchored on Stellar testnet</text>
+<text x="40" y="82" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#93a1b8">19 deterministic Soroban detectors · runs in your browser · report hash anchored on Stellar testnet</text>
 <g font-family="Segoe UI,Helvetica,Arial,sans-serif">
 <rect x="40" y="110" width="400" height="200" rx="12" fill="#121722" stroke="#232c40"/>
 <text x="64" y="146" font-size="15" fill="#93a1b8">❌ VULNERABLE VAULT</text>

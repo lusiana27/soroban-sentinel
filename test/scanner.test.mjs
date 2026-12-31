@@ -174,6 +174,85 @@ test("SS015/SS016 do not change the demo scores or the attested hash", () => {
   assert.equal(reportHash(b), "b78952960af78c0b43a5c2ac824a70b3b6dbd52d9f20d9ff389edc0f9dcc074b");
 });
 
+test("SS017 flags caller-supplied token trusted for transfer+credit, passes with stored token", () => {
+  const bad = `
+    pub fn deposit(env: Env, from: Address, token: Address, amount: i128) {
+        from.require_auth();
+        assert!(amount > 0);
+        token::Client::new(&env, &token).transfer(&from, &env.current_contract_address(), &amount);
+        env.storage().persistent().set(&from, &amount);
+    }`;
+  const goodStored = `
+    pub fn deposit(env: Env, from: Address, amount: i128) {
+        from.require_auth();
+        assert!(amount > 0);
+        let token: Address = env.storage().instance().get(&"token").unwrap();
+        token::Client::new(&env, &token).transfer(&from, &env.current_contract_address(), &amount);
+        env.storage().persistent().set(&from, &amount);
+    }`;
+  const goodCompared = `
+    pub fn deposit(env: Env, from: Address, token: Address, amount: i128) {
+        from.require_auth();
+        assert!(amount > 0);
+        let stored: Address = env.storage().instance().get(&DataKey::Token).unwrap();
+        assert!(token == stored, "wrong token");
+        token::Client::new(&env, &token).transfer(&from, &env.current_contract_address(), &amount);
+        env.storage().persistent().set(&from, &amount);
+    }`;
+  assert.ok(hasId(bad, "SS017"));
+  assert.ok(!hasId(goodStored, "SS017"));
+  assert.ok(!hasId(goodCompared, "SS017"));
+});
+
+test("SS018 flags truncating cast on value variables, ignores other casts", () => {
+  const bad = `
+    pub fn quote(env: Env, amount: i128, total_supply: i128) -> u64 {
+        let capped = amount as u64;
+        let supply32 = total_supply as u32;
+        capped
+    }`;
+  const ok = `
+    pub fn quote(env: Env, amount: i128, items: Vec<Address>) -> u64 {
+        let n = items.len() as u64;
+        let checked = u64::try_from(amount).unwrap_or(0);
+        n + checked
+    }`;
+  assert.ok(hasId(bad, "SS018"));
+  assert.ok(!hasId(ok, "SS018"));
+});
+
+test("SS019 flags ledger sequence/timestamp as randomness, allows deadline use", () => {
+  const badModulo = `
+    pub fn draw_winner(env: Env, participants: Vec<Address>) -> Address {
+        let idx = env.ledger().sequence() % participants.len();
+        participants.get(idx).unwrap()
+    }`;
+  const badDerived = `
+    pub fn pick(env: Env, n: u32) -> u32 {
+        let seed = env.ledger().timestamp();
+        (seed % n as u64) as u32
+    }`;
+  const okDeadline = `
+    pub fn claim(env: Env, deadline: u64) {
+        if env.ledger().timestamp() > deadline { panic!("expired"); }
+    }`;
+  assert.ok(hasId(badModulo, "SS019"));
+  assert.ok(hasId(badDerived, "SS019"));
+  assert.ok(!hasId(okDeadline, "SS019"));
+});
+
+test("SS017-SS019 do not change the demo scores or the attested hash", () => {
+  const a = scanSource(vuln, "examples/vulnerable-vault/src/lib.rs");
+  const b = scanSource(safe, "examples/safe-vault/src/lib.rs");
+  assert.equal(a.score, 0); assert.equal(a.findings.length, 13);
+  assert.equal(b.score, 88); assert.equal(b.findings.length, 1);
+  for (const id of ["SS017", "SS018", "SS019"]) {
+    assert.ok(!a.findings.some((f) => f.id === id), `vuln must not trip ${id}`);
+    assert.ok(!b.findings.some((f) => f.id === id), `safe must not trip ${id}`);
+  }
+  assert.equal(reportHash(b), "b78952960af78c0b43a5c2ac824a70b3b6dbd52d9f20d9ff389edc0f9dcc074b");
+});
+
 test("CLI --fail-on is a CI gate: vulnerable exits 1, safe exits 0", async () => {
   const { execFileSync } = await import("node:child_process");
   const cli = new URL("../src/cli.mjs", import.meta.url).pathname;
